@@ -4,24 +4,6 @@ import SwiftSoup
 actor EpubSearchService {
   private var texts: [URL: String] = [:]
 
-  private nonisolated static func decode(_ data: Data) throws -> String {
-    let prefix = Array(data.prefix(4))
-    let encoding: String.Encoding
-    if prefix.starts(with: [0xFF, 0xFE]) || prefix.starts(with: [0xFE, 0xFF]) {
-      encoding = .utf16
-    } else if prefix.starts(with: [0, 0x3C]) {
-      encoding = .utf16BigEndian
-    } else if prefix.starts(with: [0x3C, 0]) {
-      encoding = .utf16LittleEndian
-    } else {
-      encoding = .utf8
-    }
-    guard let text = String(data: data, encoding: encoding) else {
-      throw CocoaError(.fileReadInapplicableStringEncoding)
-    }
-    return text
-  }
-
   func search(_ chapter: EpubSearchChapter, query: String) throws -> [EpubSearchResult] {
     try Task.checkCancellation()
     let source: String
@@ -29,7 +11,7 @@ actor EpubSearchService {
       source = cached
     } else {
       let data = try Data(contentsOf: chapter.url)
-      let document = try SwiftSoup.parse(Self.decode(data), chapter.url.absoluteString)
+      let document = try SwiftSoup.parse(EpubTextDecoder.decode(data), chapter.url.absoluteString)
       try document.select("script, style, head, template, rt, rp, [hidden]").remove()
       source = try document.body()?.text() ?? ""
       texts[chapter.url] = source

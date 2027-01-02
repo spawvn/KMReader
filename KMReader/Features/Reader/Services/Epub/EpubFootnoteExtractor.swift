@@ -28,8 +28,7 @@ nonisolated enum EpubFootnoteExtractor {
   ) -> EpubFootnote? {
     guard !fragment.isEmpty,
       let data = try? Data(contentsOf: documentFileURL),
-      let markup = decode(data),
-      let document = try? SwiftSoup.parse(markup, documentResourceURL.absoluteString),
+      let document = try? SwiftSoup.parse(EpubTextDecoder.decode(data), documentResourceURL.absoluteString),
       let target = element(withIdentifier: fragment.removingPercentEncoding ?? fragment, in: document),
       let container = noteContainer(startingAt: target)
     else { return nil }
@@ -174,23 +173,6 @@ nonisolated enum EpubFootnoteExtractor {
   }
 
   // MARK: - Sanitising
-
-  private static func decode(_ data: Data) -> String? {
-    let encodings: [String.Encoding] = [
-      .utf8,
-      .utf16,
-      .utf16LittleEndian,
-      .utf16BigEndian,
-      .isoLatin1,
-      .windowsCP1252,
-    ]
-    for encoding in encodings {
-      if let value = String(data: data, encoding: encoding) {
-        return value
-      }
-    }
-    return nil
-  }
 
   private static func escape(_ text: String) -> String {
     text.replacingOccurrences(of: "&", with: "&amp;")

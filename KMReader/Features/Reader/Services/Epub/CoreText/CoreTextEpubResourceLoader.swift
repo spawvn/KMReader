@@ -400,12 +400,7 @@
       guard let data = try? Data(contentsOf: fileURL) else {
         throw HTMLLayoutError.resourceFailure(fileURL.lastPathComponent)
       }
-      for encoding in Self.textEncodings {
-        if let text = String(data: data, encoding: encoding) {
-          return text
-        }
-      }
-      throw HTMLLayoutError.layoutFailure("Unable to decode EPUB resource: \(fileURL.lastPathComponent)")
+      return EpubTextDecoder.decode(data)
     }
 
     private static func loadImage(source: String, chapterURL: URL, rootURL: URL) -> PlatformImage? {
@@ -555,15 +550,6 @@
         .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
         .lowercased()
     }
-
-    private static let textEncodings: [String.Encoding] = [
-      .utf8,
-      .utf16,
-      .utf16LittleEndian,
-      .utf16BigEndian,
-      .isoLatin1,
-      .windowsCP1252,
-    ]
 
     private static let importExpression = try! NSRegularExpression(
       pattern: #"@import\s+(?:url\(\s*)?["']?([^"'\)\s]+)"#,
