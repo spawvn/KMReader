@@ -1192,6 +1192,7 @@ extension DatabaseOperator {
 
   /// Books an explicit offline request targets: mode-eligible, permitted for this
   /// account, not excluded by auto-delete-read, and not already downloaded.
+  /// Includes downloaded books: one staged for removal is still downloaded and must be kept.
   private static func requestedOfflineBookIds(books: [KomgaBook], mode: OfflineQueueMode) -> [String] {
     let capabilities = AppConfig.capabilities
     var eligible = books
@@ -1203,8 +1204,7 @@ extension DatabaseOperator {
     }
     return eligible.compactMap { book in
       guard capabilities.canDownload(book.downloadContentKind),
-        !(AppConfig.offlineAutoDeleteRead && book.progressCompleted == true),
-        book.downloadStatusRaw != "downloaded"
+        !(AppConfig.offlineAutoDeleteRead && book.progressCompleted == true)
       else { return nil }
       return book.bookId
     }
@@ -1216,7 +1216,7 @@ extension DatabaseOperator {
       return
     }
     do {
-      // Supersede staged cancellations before writing so an Undo expiring mid-write
+      // Supersede staged removals and cancellations before writing so an Undo expiring mid-write
       // cannot cancel books this request is queueing. Sorted like the write below so
       // the unread limit picks the same books.
       let preRequested = try read { db in
@@ -1242,7 +1242,7 @@ extension DatabaseOperator {
           books = books.filter { targetIds.contains($0.bookId) }
         }
 
-        // Restrict to the IDs whose staged cancellations were superseded above, so a
+        // Restrict to the IDs whose staged entries were superseded above, so a
         // selection change across the await never queues an un-superseded book.
         let allowedIds = Set(preRequested)
         let now = Date.now
@@ -1336,7 +1336,7 @@ extension DatabaseOperator {
     guard instanceId != LocalInstance.instanceId, capabilities.canReadOnline else { return 0 }
     let affectedBookIds: [String]
     do {
-      // Supersede staged cancellations before writing (see `updateSeriesBooksOffline`).
+      // Supersede staged removals and cancellations before writing (see `updateSeriesBooksOffline`).
       let preRequested: [String] = try read { db in
         guard let collection = try fetchCollectionRecord(db: db, id: collectionId, instanceId: instanceId) else {
           return []
@@ -1355,7 +1355,7 @@ extension DatabaseOperator {
         }
         var queuedBookIds: [String] = []
         var affectedSeriesIds = Set<String>()
-        // Restrict to the IDs whose staged cancellations were superseded above.
+        // Restrict to the IDs whose staged entries were superseded above.
         let allowedIds = Set(preRequested)
         let now = Date.now
         var queueOrder = 0
@@ -1518,7 +1518,7 @@ extension DatabaseOperator {
       return
     }
     do {
-      // Supersede staged cancellations before writing (see `updateSeriesBooksOffline`).
+      // Supersede staged removals and cancellations before writing (see `updateSeriesBooksOffline`).
       let preRequested: [String] = try read { db in
         guard let readList = try fetchReadListRecord(db: db, id: readListId, instanceId: instanceId) else {
           return []
@@ -1542,7 +1542,7 @@ extension DatabaseOperator {
           let targetIds = Set((limitValue > 0 ? Array(unreadBooks.prefix(limitValue)) : unreadBooks).map(\.bookId))
           books = books.filter { targetIds.contains($0.bookId) }
         }
-        // Restrict to the IDs whose staged cancellations were superseded above.
+        // Restrict to the IDs whose staged entries were superseded above.
         let allowedIds = Set(preRequested)
         let now = Date.now
         for index in books.indices where allowedIds.contains(books[index].bookId) {

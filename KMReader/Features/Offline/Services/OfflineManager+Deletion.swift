@@ -613,7 +613,7 @@ extension OfflineManager {
     await cancelPendingDeletions(forBookIds: [bookId], instanceId: instanceId)
   }
 
-  /// An explicit bulk (re)download supersedes staged cancellations of those books on
+  /// An explicit bulk (re)download supersedes staged removals and cancellations of those books on
   /// the same instance: matching IDs leave their staged entry, and an entry left empty
   /// is dismissed like tapping Undo. Other staged books and instances stay untouched.
   func cancelPendingDeletions(forBookIds bookIds: [String], instanceId: String) async {

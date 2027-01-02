@@ -692,21 +692,20 @@ extension DatabaseOperator {
     var affectedSeriesIds = Set<String>()
     var affectedBookIds: [String] = []
     do {
-      // Supersede staged cancellations before writing so an Undo expiring mid-write
-      // cannot cancel books this request is queueing (including already-pending ones).
+      // Supersede staged removals and cancellations before writing so an Undo expiring
+      // mid-write cannot drop books this request wants, queued or already downloaded.
       // Abort queueing if the pre-read fails rather than leaving cancellations armed.
       let requestedBookIds: [String] = try read { db in
         try fetchBooksByIds(db: db, ids: bookIds, instanceId: instanceId).compactMap { book -> String? in
           guard capabilities.canDownload(book.downloadContentKind),
-            !(AppConfig.offlineAutoDeleteRead && book.progressCompleted == true),
-            book.downloadStatusRaw != "downloaded"
+            !(AppConfig.offlineAutoDeleteRead && book.progressCompleted == true)
           else { return nil }
           return book.bookId
         }
       }
       await OfflineManager.shared.cancelPendingDeletions(forBookIds: requestedBookIds, instanceId: instanceId)
       try write { db in
-        // Restrict to the IDs whose staged cancellations were superseded above.
+        // Restrict to the IDs whose staged entries were superseded above.
         var books = try fetchBooksByIds(db: db, ids: requestedBookIds, instanceId: instanceId)
         let now = Date.now
         for index in books.indices {
