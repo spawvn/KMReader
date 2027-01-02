@@ -390,8 +390,9 @@ class AuthViewModel {
 
         AppConfig.isLoggedIn = true
         // Enter offline mode before any suspension so activation never observes an
-        // unreachable target as online with empty roles.
-        AppConfig.enterAutoOfflineMode()
+        // unreachable target as online with empty roles. A manual offline choice
+        // belongs to the outgoing server and must not stop this one from recovering.
+        AppConfig.connectionState = .offlineAuto
 
         await DashboardLibrarySelectionStore.loadSelection(for: instance.instanceId)
 
