@@ -559,7 +559,9 @@ extension DatabaseOperator {
       arguments: &arguments
     )
 
-    if let orderSQL = Self.seriesBrowseOrderSQL(sort: browseOpts.sortString) {
+    if let orderSQL = Self.seriesBrowseOrderSQL(
+      field: browseOpts.sortField, direction: browseOpts.sortDirection)
+    {
       sql += "\nORDER BY \(orderSQL)"
     }
 
@@ -686,22 +688,38 @@ extension DatabaseOperator {
     )
   }
 
-  nonisolated static func seriesBrowseOrderSQL(sort: String) -> String? {
-    guard sort != "random" else { return nil }
-    let direction = sort.contains("desc") ? "DESC" : "ASC"
-    if sort.contains("created") {
-      return "created \(direction), id ASC"
+  /// Missing dates sort as the oldest, matching `sortCollectionSeries`.
+  /// Returns nil for random order, which SQL cannot express stably.
+  nonisolated static func seriesBrowseOrderSQL(
+    field: SeriesSortField, direction: SortDirection
+  ) -> String? {
+    let key: String
+    switch field {
+    case .name:
+      key = "meta_title_sort"
+    case .dateAdded:
+      key = "created"
+    case .dateUpdated:
+      key = "last_modified"
+    case .dateRead:
+      let series = KomgaSeries.databaseTableName
+      key = """
+        (SELECT MAX(book.progress_read_date)
+         FROM \(KomgaBook.databaseTableName) AS book
+         WHERE book.instance_id = \(series).instance_id AND book.series_id = \(series).series_id)
+        """
+    case .releaseDate:
+      key = "json_extract(CAST(books_metadata_raw AS TEXT), '$.releaseDate')"
+    case .downloadDate:
+      key = "download_at"
+    case .folderName:
+      key = "name"
+    case .booksCount:
+      key = "books_count"
+    case .random:
+      return nil
     }
-    if sort.contains("lastModified") {
-      return "last_modified \(direction), id ASC"
-    }
-    if sort.contains("downloadAt") {
-      return "download_at \(direction), id ASC"
-    }
-    if sort.contains("booksCount") {
-      return "books_count \(direction), id ASC"
-    }
-    return "meta_title_sort \(direction), id ASC"
+    return "\(key) \(direction == .ascending ? "ASC" : "DESC"), id ASC"
   }
 
   nonisolated static func sortCollectionSeries(
