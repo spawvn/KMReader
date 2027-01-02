@@ -448,7 +448,7 @@ struct OneshotDetailView: View {
         #endif
       }
 
-      if current.capabilities.canModifyCatalog {
+      if current.capabilities.canEditLists {
         Divider()
 
         Button {

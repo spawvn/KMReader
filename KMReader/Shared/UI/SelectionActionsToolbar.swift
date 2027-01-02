@@ -15,7 +15,7 @@ struct SelectionActionsToolbar: View {
   let isSubmitting: Bool
   let completedCount: Int
   let runningTotalCount: Int
-  let addLabel: String
+  let addLabel: String?
   let editLabel: String?
   let deleteLabel: String?
   let komfMatchLabel: String?
@@ -68,10 +68,12 @@ struct SelectionActionsToolbar: View {
         .accessibilityLabel(String(localized: "Mark Unread"))
 
         Menu {
-          Button {
-            onAdd()
-          } label: {
-            Label(addLabel, systemImage: AppIcon.addRow)
+          if let addLabel {
+            Button {
+              onAdd()
+            } label: {
+              Label(addLabel, systemImage: AppIcon.addRow)
+            }
           }
 
           BatchOfflineActionsMenuItems(selection: selection, target: target)

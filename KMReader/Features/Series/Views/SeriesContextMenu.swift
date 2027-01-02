@@ -75,7 +75,7 @@ struct SeriesContextMenu: View {
         Divider()
       }
 
-      if current.capabilities.canModifyCatalog {
+      if current.capabilities.canEditLists {
         Button {
           deferMenuActionPresentation { onShowCollectionPicker?() }
         } label: {

@@ -21,8 +21,9 @@ struct BatchSelectionBar: View {
     return nil
   }
 
-  private var addLabel: String {
-    target.isSeries
+  private var addLabel: String? {
+    guard current.capabilities.canEditLists else { return nil }
+    return target.isSeries
       ? String(localized: "Add to Collection")
       : String(localized: "Add to Read List")
   }
@@ -55,7 +56,7 @@ struct BatchSelectionBar: View {
             completedCount: selection.controller.completedCount,
             runningTotalCount: selection.controller.totalCount,
             addLabel: addLabel,
-            editLabel: current.isLocal ? nil : String(localized: "Edit Metadata"),
+            editLabel: current.capabilities.canManageServer ? String(localized: "Edit Metadata") : nil,
             deleteLabel: current.capabilities.canManageServer ? String(localized: "Delete Files") : nil,
             komfMatchLabel: komfMatchLabel,
             onSelectAll: selection.toggleSelectAll,

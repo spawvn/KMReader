@@ -25,10 +25,12 @@ struct BookContextMenu: View {
       detailsSection
 
       if current.capabilities.canModifyCatalog {
-        Button {
-          deferMenuActionPresentation { onShowReadListPicker?() }
-        } label: {
-          Label("Add to Read List", systemImage: ContentIcon.readList)
+        if current.capabilities.canEditLists {
+          Button {
+            deferMenuActionPresentation { onShowReadListPicker?() }
+          } label: {
+            Label("Add to Read List", systemImage: ContentIcon.readList)
+          }
         }
         if !book.isCompleted {
           Button {

@@ -610,7 +610,7 @@ extension SeriesDetailView {
         Divider()
       }
 
-      if current.capabilities.canModifyCatalog {
+      if current.capabilities.canEditLists {
         Button {
           #if os(macOS)
             // Present in a standalone window: a view-attached sheet triggered
