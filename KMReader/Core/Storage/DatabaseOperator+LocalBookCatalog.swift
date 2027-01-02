@@ -21,6 +21,32 @@ extension DatabaseOperator {
     }
   }
 
+  func fetchLocalCoverSources(instanceId: String) -> LocalCoverSources {
+    let sources = try? read { db in
+      var sources = LocalCoverSources()
+      let rows = try Row.fetchAll(
+        db,
+        sql: "SELECT series_id, book_id FROM komga_books WHERE instance_id = ? ORDER BY meta_number_sort",
+        arguments: [instanceId]
+      )
+      for row in rows {
+        let seriesId: String = row["series_id"]
+        if sources.seriesCovers[seriesId] == nil {
+          sources.seriesCovers[seriesId] = row["book_id"]
+        }
+      }
+      for collection in try fetchCollections(db: db, instanceId: instanceId) {
+        sources.collectionCovers[collection.collectionId] =
+          collection.seriesIds.lazy.compactMap { sources.seriesCovers[$0] }.first
+      }
+      for readList in try fetchReadLists(db: db, instanceId: instanceId) {
+        sources.readListCovers[readList.readListId] = readList.bookIds.first
+      }
+      return sources
+    }
+    return sources ?? LocalCoverSources()
+  }
+
   func fetchLocalBookFilePaths(instanceId: String, libraryId: String) async throws -> Set<String> {
     try read { db in
       let paths = try String.fetchAll(

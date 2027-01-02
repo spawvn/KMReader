@@ -191,6 +191,7 @@ actor LocalLibraryReconciler {
           reservedPaths: reservedPaths ?? []
         )
 
+        let coverSources = await database.fetchLocalCoverSources(instanceId: instanceId)
         let book = try await LocalCatalogWriter.upsertBook(
           bookId: prepared.bookId,
           fileName: prepared.sourceFileName,
@@ -206,6 +207,7 @@ actor LocalLibraryReconciler {
           destination: destination
         )
         reservedPaths?.insert(destination.lastPathComponent)
+        await refreshCovers(since: coverSources, database: database)
         return book
       } catch {
         try? FileManager.default.removeItem(at: prepared.stagingURL)
@@ -233,6 +235,7 @@ actor LocalLibraryReconciler {
       if FileManager.default.fileExists(atPath: originalURL.path) {
         try FileManager.default.removeItem(at: originalURL)
       }
+      let coverSources = await database.fetchLocalCoverSources(instanceId: instanceId)
       let deleted = try await database.deleteLocalBook(
         instanceId: instanceId, bookId: bookId, expectedRelativePath: mapping.relativePath)
       guard deleted.file != nil else { return }
@@ -243,6 +246,7 @@ actor LocalLibraryReconciler {
         instanceId: instanceId, bookId: bookId)
       try? FileManager.default.removeItem(at: derivedDirectory)
       await CacheManager.clearCache(forBookId: bookId)
+      await refreshCovers(since: coverSources, database: database)
 
       await ContentProjectionNotifier.postBooksAndSeriesDidChange(
         bookIds: [bookId],
@@ -280,6 +284,7 @@ actor LocalLibraryReconciler {
       try? LocalFolderBookmarkService.resolveBookmark($0).url
     }
 
+    let coverSources = await database.fetchLocalCoverSources(instanceId: instanceId)
     let removedFiles: [LocalBookFile]
     do {
       let removed = try await database.deleteLocalLibrary(
@@ -304,6 +309,7 @@ actor LocalLibraryReconciler {
       }
       await CacheManager.clearCache(forBookId: file.bookId)
     }
+    await refreshCovers(since: coverSources, database: database)
 
     libraryScanGenerations.removeValue(forKey: libraryId)
     if !removedFiles.isEmpty {
@@ -464,6 +470,8 @@ actor LocalLibraryReconciler {
     var filesToMatch = scannedFiles.filter { !mappedPaths.contains($0.relativePath) }
     var hadReadFailure = !canPrune
     var listChanges = LocalListChanges()
+    let coverSources = await database.fetchLocalCoverSources(instanceId: instanceId)
+    var replacedBookIds = Set<String>()
 
     // Files whose grouping rules changed (e.g. `oneshotsDirectory` edited)
     // keep their paths but re-run the relocation pass to switch series.
@@ -606,6 +614,7 @@ actor LocalLibraryReconciler {
         try? await ThumbnailCache.refreshThumbnail(id: existing.bookId, type: .book)
         attemptedFingerprints.insert(fingerprint)
         changedBookIds.append(existing.bookId)
+        replacedBookIds.insert(existing.bookId)
         logger.info("🔄 Refreshed modified local book in place: \(scanned.relativePath)")
       } catch {
         attemptedFingerprints.insert(fingerprint)
@@ -874,6 +883,9 @@ actor LocalLibraryReconciler {
     }
 
     await listChanges.post()
+    if !changedBookIds.isEmpty || !listChanges.isEmpty {
+      await refreshCovers(since: coverSources, replacedBookIds: replacedBookIds, database: database)
+    }
     return (changedBookIds, true)
   }
 

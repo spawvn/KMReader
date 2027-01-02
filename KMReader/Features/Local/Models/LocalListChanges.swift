@@ -29,16 +29,10 @@ nonisolated struct LocalListChanges: Sendable {
     if !collectionIds.isEmpty {
       await ContentProjectionNotifier.postCollectionsDidChange(
         collectionIds: Array(collectionIds), refreshDelay: refreshDelay)
-      for collectionId in collectionIds {
-        try? await ThumbnailCache.refreshThumbnail(id: collectionId, type: .collection)
-      }
     }
     if !readListIds.isEmpty {
       await ContentProjectionNotifier.postReadListsDidChange(
         readListIds: Array(readListIds), refreshDelay: refreshDelay)
-      for readListId in readListIds {
-        try? await ThumbnailCache.refreshThumbnail(id: readListId, type: .readlist)
-      }
     }
   }
 }
