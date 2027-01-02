@@ -43,13 +43,6 @@ nonisolated enum LocalEpubXMLSupport {
     return trimmed
   }
 
-  static func cleanTitle(_ fileName: String) -> String {
-    let base = (fileName as NSString).deletingPathExtension
-    let cleaned = base.replacingOccurrences(of: "_", with: " ")
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    return cleaned.isEmpty ? fileName : cleaned
-  }
-
   /// Resolves a relative href against its base directory and returns both the
   /// decoded archive path (without fragment) and the Komga-style href.
   static func resolveHref(

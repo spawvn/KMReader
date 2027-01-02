@@ -255,11 +255,12 @@ nonisolated enum LocalMetadataExtractor {
     return trimmed
   }
 
-  private static func cleanTitle(_ fileName: String) -> String {
-    let base = (fileName as NSString).deletingPathExtension
-    let cleaned = base.replacingOccurrences(of: "_", with: " ")
+  /// Title for a book without one of its own. `fileStem` is the file name
+  /// without its extension, so a remaining dot ("Vol.03") belongs to the title.
+  static func cleanTitle(_ fileStem: String) -> String {
+    let cleaned = fileStem.replacingOccurrences(of: "_", with: " ")
       .trimmingCharacters(in: .whitespacesAndNewlines)
-    return cleaned.isEmpty ? fileName : cleaned
+    return cleaned.isEmpty ? fileStem : cleaned
   }
 
   private static func splitList(_ value: String?) -> [String] {

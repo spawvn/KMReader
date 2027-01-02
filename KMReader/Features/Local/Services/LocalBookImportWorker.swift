@@ -101,7 +101,7 @@ nonisolated enum LocalBookImportWorker {
       let (partialHash, fullHash) = try await hashes(for: stagingURL)
       let metadata = try await LocalMetadataExtractor.extract(
         from: stagingURL,
-        fallbackTitle: url.lastPathComponent
+        fallbackTitle: url.deletingPathExtension().lastPathComponent
       )
       let attributes = try? FileManager.default.attributesOfItem(atPath: stagingURL.path)
       let fileSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0

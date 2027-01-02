@@ -97,7 +97,7 @@ nonisolated enum LocalEpubParser {
 
     let title =
       LocalEpubXMLSupport.nonEmpty(package.title)
-      ?? LocalEpubXMLSupport.cleanTitle(fallbackTitle)
+      ?? LocalMetadataExtractor.cleanTitle(fallbackTitle)
     let progression = parseProgression(package.pageProgressionDirection)
     let webPubMetadata = WebPubMetadata(
       title: title,
