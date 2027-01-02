@@ -99,20 +99,6 @@ struct DashboardView: View {
     isRefreshing = false
   }
 
-  private func handleSSEEvent(_ info: SSEEventInfo) {
-    switch info.type {
-    case .libraryAdded, .libraryChanged, .libraryDeleted:
-      Task {
-        await DashboardSectionRefreshNotifier.postAll(
-          source: .auto,
-          reason: "SSE \(info.type.rawValue)"
-        )
-      }
-    default:
-      break
-    }
-  }
-
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
@@ -204,10 +190,6 @@ struct DashboardView: View {
       if enableSSE && !isOffline {
         await SSEService.shared.connect()
       }
-    }
-    .onReceive(NotificationCenter.default.publisher(for: .sseEventReceived)) { notification in
-      guard let info = notification.userInfo?["info"] as? SSEEventInfo else { return }
-      handleSSEEvent(info)
     }
     .onReceive(NotificationCenter.default.publisher(for: .dashboardSectionsShouldReload)) { notification in
       guard let command = DashboardSectionRefreshNotifier.reloadCommand(from: notification) else { return }

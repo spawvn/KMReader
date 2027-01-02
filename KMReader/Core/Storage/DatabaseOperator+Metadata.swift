@@ -483,6 +483,12 @@ extension DatabaseOperator {
     }
   }
 
+  func fetchLibraryIds(instanceId: String) throws -> Set<String> {
+    try read { db in
+      Set(try fetchLibraryRecords(db: db, instanceId: instanceId).map(\.libraryId))
+    }
+  }
+
   func fetchSelectedLibraryIds(instanceId: String) throws -> [String]? {
     guard let uuid = UUID(uuidString: instanceId) else { return nil }
     return try read { db in

@@ -306,6 +306,7 @@ actor LocalLibraryReconciler {
     }
 
     libraryScanGenerations.removeValue(forKey: libraryId)
+    await DashboardLibrarySelectionStore.unpinRemovedLibraries(instanceId: instanceId)
     if !removedFiles.isEmpty {
       await ContentProjectionNotifier.postBooksAndSeriesDidChange(
         bookIds: removedFiles.map(\.bookId),

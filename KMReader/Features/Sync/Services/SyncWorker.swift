@@ -348,6 +348,7 @@ actor SyncWorker {
       let libraries = try await LibraryService.getLibraries(session: session)
       let libraryInfos = libraries.map { LibraryInfo(id: $0.id, name: $0.name) }
       try await database.replaceLibraries(libraryInfos, for: instanceId)
+      await DashboardLibrarySelectionStore.unpinRemovedLibraries(instanceId: instanceId)
       await SyncService.postSidebarProjectionDidChange(instanceId: instanceId)
       logger.info("📚 Synced \(libraries.count) libraries")
       await report(.libraries, progress: 1.0, onProgress: onProgress)

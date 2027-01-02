@@ -261,6 +261,8 @@ actor SSEService {
         broadcastNotification(type: eventType, data: data)
         return
       }
+    case .libraryAdded, .libraryChanged, .libraryDeleted:
+      await handleLibraryProjectionSync(eventType)
     case .smartListAdded, .smartListChanged, .smartListDeleted:
       guard await handleSmartListProjectionSync(data: data) else {
         broadcastNotification(type: eventType, data: data)
@@ -348,6 +350,17 @@ actor SSEService {
     guard let readListId = stringValue("readListId", from: data) else { return false }
     await ListProjectionSyncService.shared.scheduleReadListSync(readListId: readListId)
     return true
+  }
+
+  /// Library changes are rare admin actions; refreshing the whole list keeps
+  /// the sidebar, scope menus, and pinned set in step without a view observing
+  /// the event.
+  private func handleLibraryProjectionSync(_ eventType: SSEEventType) async {
+    await SyncService.syncLibraries(instanceId: AppConfig.current.instanceId)
+    await DashboardSectionRefreshNotifier.postAll(
+      source: .auto,
+      reason: "SSE \(eventType.rawValue)"
+    )
   }
 
   private func handleSmartListProjectionSync(data: String) async -> Bool {

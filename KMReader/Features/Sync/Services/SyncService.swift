@@ -35,11 +35,15 @@ nonisolated enum SyncService {
   }
 
   static func syncLibraries(instanceId: String) async {
+    let session = APIClient.shared.session
+    guard session.instanceId == instanceId, session.isActive else { return }
     do {
       let database = try await DatabaseOperator.database()
-      let libraries = try await LibraryService.getLibraries()
+      let libraries = try await LibraryService.getLibraries(session: session)
+      try session.requireActive()
       let libraryInfos = libraries.map { LibraryInfo(id: $0.id, name: $0.name) }
       try await database.replaceLibraries(libraryInfos, for: instanceId)
+      await DashboardLibrarySelectionStore.unpinRemovedLibraries(instanceId: instanceId)
       await postSidebarProjectionDidChange(instanceId: instanceId)
       logger.info("📚 Synced \(libraries.count) libraries")
     } catch {

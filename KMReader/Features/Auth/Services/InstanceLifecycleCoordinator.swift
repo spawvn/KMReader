@@ -51,6 +51,7 @@ final class InstanceLifecycleCoordinator {
     if AppConfig.current.isLocal {
       do {
         _ = try await LocalInstanceService.ensureLocalInstance()
+        await DashboardLibrarySelectionStore.unpinRemovedLibraries(instanceId: instanceId)
       } catch {
         logger.error("Failed to prepare local instance: \(error.diagnosticDescription)")
       }

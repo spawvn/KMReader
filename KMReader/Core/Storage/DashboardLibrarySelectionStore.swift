@@ -66,6 +66,32 @@ enum DashboardLibrarySelectionStore {
     }
   }
 
+  /// Unpins libraries that no longer exist, so the pinned set never filters by
+  /// a removed library. Call once the stored libraries are known to be complete:
+  /// after a removal, or after a successful fetch replaced them.
+  @MainActor
+  static func unpinRemovedLibraries(instanceId: String) async {
+    let existingIds: Set<String>
+    do {
+      existingIds = try await DatabaseOperator.database().fetchLibraryIds(instanceId: instanceId)
+    } catch {
+      AppLogger(.database).error(
+        "Failed to check pinned libraries: \(error.localizedDescription)")
+      return
+    }
+
+    if AppConfig.current.instanceId == instanceId {
+      let pinnedIds = AppConfig.dashboard.libraryIds
+      let remainingIds = pinnedIds.filter(existingIds.contains)
+      guard remainingIds != pinnedIds else { return }
+      updateCurrentSelection(remainingIds)
+    } else if let pinnedIds = await fetchStoredSelection(for: instanceId) {
+      let remainingIds = pinnedIds.filter(existingIds.contains)
+      guard remainingIds != pinnedIds else { return }
+      await persistSelection(remainingIds, instanceId: instanceId)
+    }
+  }
+
   @MainActor
   private static func applyCachedSelection(_ libraryIds: [String]) {
     var dashboard = AppConfig.dashboard
