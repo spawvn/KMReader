@@ -10,6 +10,7 @@ private struct DeepLinkRoutingModifier<Selection: Equatable>: ViewModifier {
 
   @Binding var selection: Selection
   @Binding var path: NavigationPath
+  let readerPresentation: ReaderPresentationManager
   let home: Selection
   let downloads: Selection
   let search: Selection
@@ -30,6 +31,13 @@ private struct DeepLinkRoutingModifier<Selection: Equatable>: ViewModifier {
   private func route(_ link: DeepLink?) {
     guard let link else { return }
     router.pendingDeepLink = nil
+    #if os(iOS) || os(tvOS)
+      // The reader covers the tabs; macOS reads in a window of its own.
+      if let session = readerPresentation.currentSession {
+        if case .book(let bookId) = link, bookId == session.book.id { return }
+        readerPresentation.closeReader()
+      }
+    #endif
     switch link {
     case .book(let bookId):
       routeHome(pushing: .bookDetail(bookId: bookId))
@@ -60,6 +68,7 @@ extension View {
   func deepLinkRouting<Selection: Equatable>(
     selection: Binding<Selection>,
     path: Binding<NavigationPath>,
+    readerPresentation: ReaderPresentationManager,
     home: Selection,
     downloads: Selection,
     search: Selection? = nil,
@@ -69,6 +78,7 @@ extension View {
       DeepLinkRoutingModifier(
         selection: selection,
         path: path,
+        readerPresentation: readerPresentation,
         home: home,
         downloads: downloads,
         search: search ?? home,

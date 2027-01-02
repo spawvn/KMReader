@@ -143,6 +143,7 @@ import SwiftUI
       .deepLinkRouting(
         selection: $selection,
         path: $homePath,
+        readerPresentation: context.readerPresentation,
         home: .home,
         downloads: .offline,
         searchDestination: .browseSearch

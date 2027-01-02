@@ -79,6 +79,7 @@ struct OldTabView: View {
     .deepLinkRouting(
       selection: $selectedTab,
       path: $homePath,
+      readerPresentation: context.readerPresentation,
       home: .home,
       downloads: .offline,
       search: .browse

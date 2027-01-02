@@ -54,6 +54,7 @@ import SwiftUI
       .deepLinkRouting(
         selection: $nav,
         path: $detailPath,
+        readerPresentation: context.readerPresentation,
         home: .home,
         downloads: .offline,
         search: .browseSearch
