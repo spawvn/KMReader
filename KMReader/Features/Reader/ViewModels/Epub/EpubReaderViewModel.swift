@@ -540,6 +540,18 @@
         destination: .anchor(.text(committedSearchLocation.location)), origin: .layout)
     }
 
+    /// A new renderer has no place of its own, and the page number counts pages of the
+    /// layout it replaces, so it receives the place as a fraction of the chapter.
+    func handOverPlaceToNewRenderer() {
+      restoreSearchLocation()
+      guard navigationRequest == nil, committedContentLocation != nil,
+        let pageCount = chapterPageCounts[currentChapterIndex], pageCount > 0
+      else { return }
+      navigateToProgression(
+        chapterIndex: currentChapterIndex, progression: (Double(currentPageIndex) + 0.5) / Double(pageCount),
+        origin: .layout)
+    }
+
     var searchableChapters: [EpubSearchChapter] {
       readingOrder.indices.compactMap { index in
         guard let url = chapterURL(at: index) else { return nil }

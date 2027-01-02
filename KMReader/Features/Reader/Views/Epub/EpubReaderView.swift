@@ -340,10 +340,10 @@
         }
         .onChange(of: renderingEngine) { _, _ in
           viewModel.clearRenderingEngineOverride()
-          viewModel.restoreSearchLocation()
+          viewModel.handOverPlaceToNewRenderer()
         }
-        .onChange(of: viewModel.renderingEngineOverride) { _, _ in viewModel.restoreSearchLocation() }
-        .onChange(of: epubFlowStyle) { _, _ in viewModel.restoreSearchLocation() }
+        .onChange(of: viewModel.renderingEngineOverride) { _, _ in viewModel.handOverPlaceToNewRenderer() }
+        .onChange(of: epubFlowStyle) { _, _ in viewModel.handOverPlaceToNewRenderer() }
         .onChange(of: epubPageTransitionStyle) { _, _ in viewModel.restoreSearchLocation() }
         .onChange(of: activeThemePreferences) { _, newPrefs in
           viewModel.applyPreferences(
