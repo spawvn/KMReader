@@ -355,11 +355,14 @@ extension ReaderViewModel {
       guard let pageImage = await originalPageImage(for: pageID) else {
         throw MangaTranslationFailure.inference
       }
-      #if os(iOS) || os(tvOS)
-        let sourceImage = pageImage.cgImage
-      #else
-        let sourceImage = pageImage.cgImage(forProposedRect: nil, context: nil, hints: nil)
-      #endif
+      // Redrawing an EXIF-rotated page is synchronous; keep it off the main actor.
+      let sourceImage = await Task.detached(priority: .userInitiated) { () -> CGImage? in
+        #if os(iOS) || os(tvOS)
+          return ImageDecodeHelper.upright(pageImage).cgImage
+        #else
+          return pageImage.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        #endif
+      }.value
       guard let sourceImage else { throw MangaTranslationFailure.inference }
       guard isCurrentMangaTranslationQueue(queueID) else { return }
       let result = try await MangaTranslationService.shared.translate(

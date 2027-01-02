@@ -184,12 +184,7 @@ enum MangaBubbleBackground {
   /// the source bitmap carries a non-default orientation.
   static func normalizedCGImage(from image: PlatformImage) -> CGImage? {
     #if os(iOS) || os(tvOS)
-      if image.imageOrientation == .up, let cgImage = image.cgImage { return cgImage }
-      let format = UIGraphicsImageRendererFormat()
-      format.scale = 1
-      return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
-        image.draw(at: .zero)
-      }.cgImage
+      return ImageDecodeHelper.upright(image).cgImage
     #elseif os(macOS)
       return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
     #endif

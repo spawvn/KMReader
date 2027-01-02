@@ -5,7 +5,6 @@
 
 import CoreGraphics
 import Foundation
-import ImageIO
 import UniformTypeIdentifiers
 
 actor PanelPageImageLoader {
@@ -84,8 +83,7 @@ actor PanelPageImageLoader {
   // Runs detached so the CGImageSource decode never blocks the main thread or the actor.
   private static func decodeCGImage(at fileURL: URL) async -> CGImage? {
     await Task.detached(priority: Task.currentPriority) {
-      guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, nil) else { return nil }
-      return CGImageSourceCreateImageAtIndex(source, 0, nil)
+      ImageDecodeHelper.uprightCGImage(at: fileURL)
     }.value
   }
 }

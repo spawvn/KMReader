@@ -1089,7 +1089,8 @@ final class ReaderPageLoadScheduler {
         return cachedUpscaledURL
       }
 
-      guard let sourceCGImage = Self.readCGImage(from: sourceFileURL) else {
+      // Upright pixels: the staged @2x file carries no EXIF orientation tag.
+      guard let sourceCGImage = ImageDecodeHelper.uprightCGImage(at: sourceFileURL) else {
         logger.debug("⏭️ [Upscale] Skip page \(pageNumber + 1): failed to decode source CGImage")
         return nil
       }
@@ -1188,14 +1189,6 @@ final class ReaderPageLoadScheduler {
 
     var seenPaths = Set<String>()
     return candidates.filter { seenPaths.insert($0.path).inserted }
-  }
-
-  nonisolated private static func readCGImage(from fileURL: URL) -> CGImage? {
-    let options = [kCGImageSourceShouldCache: false] as CFDictionary
-    guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, options) else {
-      return nil
-    }
-    return CGImageSourceCreateImageAtIndex(source, 0, options)
   }
 
   nonisolated private static let supportedDestinationTypeIdentifiers: Set<String> = {

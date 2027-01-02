@@ -14,11 +14,42 @@ import ImageIO
 #endif
 
 struct ImageDecodeHelper {
+  #if os(iOS) || os(tvOS)
+    /// Draws an image stored turned or mirrored (EXIF orientation) the way it is
+    /// displayed, so its `cgImage` and `size` share one coordinate space.
+    /// `NSImage` already applies the orientation when it loads a file.
+    nonisolated static func upright(_ image: UIImage) -> UIImage {
+      guard image.imageOrientation != .up else { return image }
+      return UIGraphicsImageRenderer(size: image.size, format: image.imageRendererFormat).image { _ in
+        image.draw(at: .zero)
+      }
+    }
+  #endif
+
+  /// Decodes the image at `url` at full resolution with EXIF orientation
+  /// applied, for callers that feed raw pixels to detection or re-encode them
+  /// without metadata.
+  nonisolated static func uprightCGImage(at url: URL) -> CGImage? {
+    guard let (source, displayWidth, displayHeight) = probeDisplayPixelSize(at: url) else {
+      return nil
+    }
+    let options: CFDictionary =
+      [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceShouldCache: false,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceThumbnailMaxPixelSize: max(displayWidth, displayHeight),
+      ] as CFDictionary
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
+  }
+
   /// Decodes image for display asynchronously to avoid blocking the caller and priority inversion.
   /// - Note: This function should be called from a background context to avoid blocking the main thread,
   /// especially on macOS where it performs synchronous drawing.
+  /// - Returns: an upright image: callers may crop or sample its `cgImage` in display coordinates.
   nonisolated static func decodeForDisplay(_ image: PlatformImage) async -> PlatformImage {
     #if os(iOS) || os(tvOS)
+      guard image.imageOrientation == .up else { return upright(image) }
       // Use the modern asynchronous decoding API which handles QoS internally
       return await image.byPreparingForDisplay() ?? image
     #elseif os(macOS)
