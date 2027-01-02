@@ -85,8 +85,8 @@ import OSLog
       attemptID: UUID,
       path: String,
       destinationPath: String
-    ) {
-      downloadFile(
+    ) async {
+      await downloadFile(
         bookId: bookId,
         session: session,
         attemptID: attemptID,
@@ -104,8 +104,8 @@ import OSLog
       path: String,
       destinationPath: String,
       reportByteProgress: Bool
-    ) {
-      startDownload(
+    ) async {
+      await startDownload(
         bookId: bookId,
         session: session,
         attemptID: attemptID,
@@ -125,8 +125,8 @@ import OSLog
       pageNumber: Int,
       path: String,
       destinationPath: String
-    ) {
-      startDownload(
+    ) async {
+      await startDownload(
         bookId: bookId,
         session: session,
         attemptID: attemptID,
@@ -147,7 +147,7 @@ import OSLog
       destinationPath: String,
       reportByteProgress: Bool,
       logAsInfo: Bool
-    ) {
+    ) async {
       guard activeAttemptByBook[bookId] == attemptID else { return }
       // URL, custom headers, and credentials are all built here from one resolved
       // session, so an endpoint or server switch never mixes one server's URL with
@@ -164,9 +164,20 @@ import OSLog
         onDownloadFailed?(bookId, pageNumber, AppErrorType.invalidFileURL(url: path), attemptID)
         return
       }
-      var request = URLRequest(url: url)
-      APIClient.applyCustomHeaders(active.route.customHeaders, to: &request)
-      addAuthHeaders(to: &request, session: active)
+      var authorized = URLRequest(url: url)
+      APIClient.applyCustomHeaders(active.route.customHeaders, to: &authorized)
+      addAuthHeaders(to: &authorized, session: active)
+
+      let request: URLRequest
+      do {
+        request = try await backgroundRequest(
+          for: authorized, kind: pageNumber == nil ? .file : .page, session: active)
+      } catch {
+        onDownloadFailed?(bookId, pageNumber, error, attemptID)
+        return
+      }
+      // Cancelling or replacing the attempt meanwhile revoked this transfer.
+      guard activeAttemptByBook[bookId] == attemptID else { return }
 
       let task = backgroundSession.downloadTask(with: request)
       task.taskDescription = destinationPath
@@ -262,6 +273,24 @@ import OSLog
 
     // MARK: - Private Helpers
 
+    /// The request the system may send unattended. It follows redirects by itself and keeps all
+    /// headers, so a file served from another origin is requested there directly, without
+    /// credentials. A session asks only until the origin is seen to serve this kind itself.
+    private func backgroundRequest(
+      for authorized: URLRequest, kind: InstanceSession.TransferKind, session: InstanceSession
+    ) async throws -> URLRequest {
+      guard !session.isServedByOrigin(kind) else { return authorized }
+      switch try await TransferRedirectResolver.resolve(authorized, session: session) {
+      case .redirected(let request):
+        return request
+      case .origin(let statusCode):
+        if (200...299).contains(statusCode) {
+          session.recordServedByOrigin(kind)
+        }
+        return authorized
+      }
+    }
+
     private func addAuthHeaders(to request: inout URLRequest, session: InstanceSession) {
       // Send both credentials: the server prefers the session token while it
       // is valid (avoiding per-request API key authentication activity) and
@@ -283,7 +312,8 @@ import OSLog
       guard let httpResponse = task.response as? HTTPURLResponse,
         !(200...299).contains(httpResponse.statusCode)
       else { return nil }
-      let urlString = task.originalRequest?.url?.absoluteString ?? ""
+      // A file served from another origin can carry its access in the query.
+      let urlString = task.originalRequest?.url.map(Self.withoutQuery) ?? ""
       let code = httpResponse.statusCode
       let message = HTTPURLResponse.localizedString(forStatusCode: code)
       switch code {
@@ -303,6 +333,12 @@ import OSLog
         return APIError.httpError(
           code: code, message: message, url: urlString, response: nil, request: nil)
       }
+    }
+
+    private nonisolated static func withoutQuery(_ url: URL) -> String {
+      var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+      components?.query = nil
+      return components?.string ?? ""
     }
 
     private func saveTaskInfo() {
@@ -444,19 +480,6 @@ import OSLog
   // MARK: - URLSessionDownloadDelegate
 
   extension BackgroundDownloadManager: URLSessionDownloadDelegate {
-
-    nonisolated func urlSession(
-      _ session: URLSession,
-      task: URLSessionTask,
-      willPerformHTTPRedirection response: HTTPURLResponse,
-      newRequest request: URLRequest,
-      completionHandler: @escaping (URLRequest?) -> Void
-    ) {
-      completionHandler(
-        CustomHeaderRedirectDelegate.strippingSensitiveHeaders(
-          from: request,
-          originalURL: task.originalRequest?.url))
-    }
 
     nonisolated func urlSession(
       _ session: URLSession,

@@ -42,6 +42,12 @@ nonisolated final class InstanceSession: Sendable {
     }
   }
 
+  /// A server can keep book files and page images in different places.
+  enum TransferKind: Sendable {
+    case file
+    case page
+  }
+
   /// Coalesces concurrent 401 re-logins within this session.
   actor ReLoginCoordinator {
     private var task: Task<(Data, HTTPURLResponse), Error>?
@@ -86,6 +92,8 @@ nonisolated final class InstanceSession: Sendable {
     /// The session that took over when the instance moved to another address.
     var successor: InstanceSession?
     var sessionToken: String
+    /// Kinds of book files this address was seen to serve itself, without a redirect elsewhere.
+    var transferKindsServedByOrigin: Set<TransferKind> = []
     /// Short-lived sessions derived for streaming progress and file downloads.
     var auxiliarySessions: [ObjectIdentifier: URLSession] = [:]
   }
@@ -203,6 +211,14 @@ nonisolated final class InstanceSession: Sendable {
       state.sessionToken = token
       return true
     }
+  }
+
+  func isServedByOrigin(_ kind: TransferKind) -> Bool {
+    state.withLock { $0.transferKindsServedByOrigin.contains(kind) }
+  }
+
+  func recordServedByOrigin(_ kind: TransferKind) {
+    state.withLock { _ = $0.transferKindsServedByOrigin.insert(kind) }
   }
 
   /// Tracks a derived `URLSession` so `invalidate()` cancels it too. A session

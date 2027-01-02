@@ -40,8 +40,8 @@ nonisolated final class CustomHeaderRedirectDelegate: NSObject, URLSessionTaskDe
         originalURL: task.originalRequest?.url))
   }
 
-  /// Shared by delegates that already own a session (progress/download
-  /// delegates, background downloads) and cannot use this class directly.
+  /// Shared by delegates that already own a session or task (progress/download
+  /// delegates, `TransferRedirectResolver`) and cannot use this class directly.
   /// Strips by allowlist instead of the currently configured header names, so
   /// an endpoint switch mid-redirect cannot leave old secrets attached and
   /// `X-Auth-Token` / `X-API-Key` never leak cross-origin either.
